@@ -6,12 +6,14 @@ from groq import Groq
 
 load_dotenv()
 
+MODEL_NAME = "openai/gpt-oss-120b"
+
 st.set_page_config(page_title="AI Quiz Generator", page_icon="📝", layout="centered")
 st.title("AI Quiz Generator")
-st.caption("Powered by Groq API")
+st.caption(f"Powered by Groq API • Model: `{MODEL_NAME}`")
 
 api_key = os.getenv("GROQ_API_KEY") or st.text_input(
-    "Enter your Groq API Key", type="password", help="Get a free key at console.groq.com"
+    "Enter your Groq API Key", type="password", help="Get a key at console.groq.com"
 )
 
 topic = st.text_input("Quiz Topic", placeholder="e.g., Data Structures, World Geography, Photosynthesis")
@@ -37,7 +39,7 @@ Return ONLY valid JSON matching this exact structure:
 }}"""
 
     response = client.chat.completions.create(
-        model="llama-3.1-8b-instant",
+        model=MODEL_NAME,
         messages=[
             {"role": "system", "content": "You are a helpful quiz generator that outputs strictly valid JSON."},
             {"role": "user", "content": prompt},
@@ -45,7 +47,8 @@ Return ONLY valid JSON matching this exact structure:
         response_format={"type": "json_object"},
         temperature=0.5,
     )
-    data = json.loads(response.choices[0].message.content)
+    raw_content = response.choices[0].message.content
+    data = json.loads(raw_content)
     return data.get("questions", [])
 
 
@@ -55,11 +58,15 @@ if st.button("Generate Quiz", type="primary"):
     elif not topic.strip():
         st.error("Please enter a quiz topic.")
     else:
-        with st.spinner("Generating your quiz..."):
+        with st.spinner("Generating your quiz with GPT-OSS 120B..."):
             try:
                 groq_client = Groq(api_key=api_key)
-                st.session_state.quiz = generate_quiz(groq_client, topic.strip(), difficulty, num_questions)
-                st.session_state.submitted = False
+                questions = generate_quiz(groq_client, topic.strip(), difficulty, num_questions)
+                if not questions:
+                    st.warning("No questions were returned. Try generating again.")
+                else:
+                    st.session_state.quiz = questions
+                    st.session_state.submitted = False
             except Exception as exc:
                 st.error(f"Failed to generate quiz: {exc}")
 
